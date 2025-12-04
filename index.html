@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elemental Construct</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Elemental Construct</h1>
+    <p class="subtitle">Собери своё существо, проведи фьюжн и победи врагов в пошаговом бою.</p>
+  </header>
+
+  <main>
+    <section class="panel" id="tutorial-panel">
+      <h2>Обучение</h2>
+      <p id="tutorial-text">Начни с установки элемента Вода в слот Рот.</p>
+      <button id="tutorial-continue" class="primary">Продолжить</button>
+    </section>
+
+    <section class="grid">
+      <div class="panel" id="creature-panel">
+        <h2>Существо</h2>
+        <div class="creature-visual">
+          <!-- TODO: Добавить PNG слоя: img/base.png -->
+          <div id="creature-base" class="sprite base">(тут будет тело)</div>
+          <div id="slot-overlays"></div>
+        </div>
+        <div id="slots" class="slot-list"></div>
+      </div>
+
+      <div class="panel" id="fusion-panel">
+        <h2>Фьюжн элементов</h2>
+        <div class="fusion-grid">
+          <div class="fusion-source">
+            <h3>Выбранные</h3>
+            <div id="fusion-selected" class="chip-row"></div>
+            <button id="fusion-run" class="primary">Фьюжн</button>
+          </div>
+          <div class="fusion-result">
+            <h3>Результат</h3>
+            <div id="fusion-output" class="fusion-output">—</div>
+          </div>
+        </div>
+        <p class="hint">Примеры: Огонь + Вода = Пар, Вода + Воздух = Лёд, Огонь + Воздух = Молния, Тень + Пар = Пустота, Свет + Воздух + Земля = Эфир.</p>
+      </div>
+
+      <div class="panel" id="inventory-panel">
+        <h2>Инвентарь элементов</h2>
+        <div id="inventory" class="chip-row"></div>
+      </div>
+
+      <div class="panel" id="battle-panel">
+        <h2>Бой</h2>
+        <div class="battle-layout">
+          <div class="combatant" id="player-visual">
+            <!-- TODO: Добавить PNG слои слева: существо игрока и элементы -->
+            <div class="sprite">Игрок</div>
+            <div class="bars">
+              <div>HP: <span id="player-hp"></span></div>
+              <div>Щит: <span id="player-shield"></span></div>
+            </div>
+          </div>
+          <div class="combatant" id="enemy-visual">
+            <!-- TODO: Добавить PNG врага справа -->
+            <div class="sprite enemy">Враг</div>
+            <div class="bars">
+              <div>HP: <span id="enemy-hp"></span></div>
+              <div>Щит: <span id="enemy-shield"></span></div>
+              <div>Слабости: <span id="enemy-weakness"></span></div>
+            </div>
+          </div>
+        </div>
+        <div id="abilities" class="ability-row"></div>
+        <div class="log" id="battle-log"></div>
+        <div class="battle-actions">
+          <button id="end-turn" class="secondary">Конец хода</button>
+          <button id="start-battle" class="primary">Старт боя</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
