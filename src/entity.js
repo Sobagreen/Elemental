@@ -28,15 +28,15 @@ export const fusionTable = {
 };
 
 export const slots = [
-  { id: "mouth", name: "Рот", role: "Дальние атаки" },
-  { id: "eyes", name: "Глаза", role: "Контроль и дебаффы" },
-  { id: "chest", name: "Грудь", role: "Щиты и ауры" },
-  { id: "back", name: "Спина", role: "Турели и автоатаки" },
-  { id: "claws", name: "Когти", role: "Ближний бой" },
-  { id: "legs", name: "Ноги", role: "Скорость" },
-  { id: "tail", name: "Хвост", role: "Контратаки" },
-  { id: "skin", name: "Кожа", role: "Ауры" },
-  { id: "core", name: "Ядро", role: "Пассивы" },
+  { id: "mouth", name: "Рога / рот", role: "Дальние атаки", visualPart: "horns" },
+  { id: "eyes", name: "Глаза", role: "Контроль и дебаффы", visualPart: "eyes" },
+  { id: "chest", name: "Торс", role: "Щиты и ауры", visualPart: "body" },
+  { id: "back", name: "Спина / правая рука", role: "Турели и автоатаки", visualPart: "rightarm" },
+  { id: "claws", name: "Левая рука", role: "Ближний бой", visualPart: "leftarm" },
+  { id: "legs", name: "Левая нога", role: "Скорость", visualPart: "leftleg" },
+  { id: "tail", name: "Хвост", role: "Контратаки", visualPart: "tail" },
+  { id: "skin", name: "Правая нога / кожа", role: "Ауры", visualPart: "rightleg" },
+  { id: "core", name: "Голова / ядро", role: "Пассивы", visualPart: "head" },
 ];
 
 const slotAbilities = {
@@ -73,7 +73,7 @@ const slotAbilities = {
   tail: {
     shadow: { name: "Хвост-жнец", type: "attack", damage: 14, status: { lifesteal: 0.25 }, cooldown: 2 },
     fire: { name: "Огненный удар хвоста", type: "attack", damage: 18, status: { burn: 2 }, cooldown: 2 },
-    poison: { name: "Ядовитый хлест", type: "attack", damage: 12, status: { poison: 2 }, cooldown: 1 },
+    poison: { name: "Ядовитый лест", type: "attack", damage: 12, status: { poison: 2 }, cooldown: 1 },
   },
   skin: {
     fire: { name: "Пылающая кожа", type: "support", status: { burnAura: 3 }, cooldown: 0, passive: true },

@@ -1,9 +1,8 @@
-import { getElementById } from "./entity.js";
-
 export const enemies = [
   {
     id: "fire-beast",
     name: "Огненный зверь",
+    art: { idle: "fire-beast_idle.png", attack: "fire-beast_attack.png", victory: "fire-beast_victory.png" },
     maxHp: 90,
     hp: 90,
     resistances: { water: -0.2, ice: -0.1, fire: 0.2 },
@@ -15,6 +14,7 @@ export const enemies = [
   {
     id: "poison-slime",
     name: "Ядовитый слизень",
+    art: { idle: "poison-slime_idle.png", attack: "poison-slime_attack.png", victory: "poison-slime_victory.png" },
     maxHp: 80,
     hp: 80,
     resistances: { poison: 0.4, light: -0.2 },
@@ -26,6 +26,7 @@ export const enemies = [
   {
     id: "earth-golem",
     name: "Земляной голем",
+    art: { idle: "earth-golem_idle.png", attack: "earth-golem_attack.png", victory: "earth-golem_victory.png" },
     maxHp: 110,
     hp: 110,
     resistances: { air: -0.2, lightning: -0.1, earth: 0.3 },
@@ -37,6 +38,7 @@ export const enemies = [
   {
     id: "steam-golem",
     name: "Паровой голем",
+    art: { idle: "steam-golem_idle.png", attack: "steam-golem_attack.png", victory: "steam-golem_victory.png" },
     maxHp: 120,
     hp: 120,
     resistances: { fire: -0.1, water: -0.1, steam: 0.4 },
@@ -50,6 +52,7 @@ export const enemies = [
 export const boss = {
   id: "echo-core",
   name: "Эхо-ядро",
+  art: { idle: "echo-core_idle.png", attack: "echo-core_attack.png", victory: "echo-core_victory.png" },
   maxHp: 160,
   hp: 160,
   resistances: { void: 0.4, light: -0.2, shadow: -0.1 },
@@ -65,7 +68,7 @@ export function cloneEnemy(template) {
 
 export function createBattleState(player, enemy) {
   return {
-    player,
+    player: { ...player, hp: player.hp || player.maxHp, shield: player.shield || 0 },
     enemy,
     turn: "player",
     log: [],
@@ -75,10 +78,10 @@ export function createBattleState(player, enemy) {
 
 function appendLog(state, source, text) {
   state.log.push({ source, text });
-  if (state.log.length > 60) state.log.shift();
+  if (state.log.length > 80) state.log.shift();
 }
 
-function applyDamage(target, damage, elementId, source) {
+function applyDamage(target, damage, elementId) {
   const resist = target.resistances?.[elementId] || 0;
   const finalDamage = Math.max(0, Math.round(damage * (1 - resist)));
   const shieldAbsorb = Math.min(target.shield || 0, finalDamage);
@@ -114,7 +117,6 @@ function tickStatuses(entity, log) {
     effectLog.push(`получает ${dmg} урона от яда`);
   }
   if (entries.shield) {
-    // shield is instant, remove marker
     entries.shield = 0;
   }
 
@@ -141,7 +143,7 @@ export function useAbility(state, ability, elementId) {
   let dealt = 0;
   if (ability.type === "attack") {
     const dmg = ability.damage || 8;
-    const { finalDamage } = applyDamage(target, dmg, elementId, source);
+    const { finalDamage } = applyDamage(target, dmg, elementId);
     dealt = finalDamage;
     if (ability.status) applyStatuses(target, ability.status);
     appendLog(state, "player", `${ability.name} наносит ${finalDamage} урона.`);
@@ -160,7 +162,6 @@ export function useAbility(state, ability, elementId) {
 
   state.cooldowns[abilityKey] = ability.cooldown || 0;
   state.turn = "enemy";
-  tickStatuses(target, state.log);
   return state;
 }
 
@@ -173,7 +174,7 @@ export function enemyAction(state) {
   if (!ability) return state;
   if (ability.damage) {
     const elementId = ability.element || "neutral";
-    const { finalDamage } = applyDamage(target, ability.damage, elementId, enemy);
+    const { finalDamage } = applyDamage(target, ability.damage, elementId);
     if (ability.status) applyStatuses(target, ability.status);
     appendLog(state, "enemy", `${ability.name} наносит ${finalDamage} урона.`);
   } else if (ability.status?.shield) {
@@ -181,7 +182,6 @@ export function enemyAction(state) {
     appendLog(state, "enemy", `${ability.name}: +${ability.status.shield} щита.`);
   }
 
-  tickStatuses(target, state.log);
   state.turn = "player";
   return state;
 }
@@ -203,6 +203,7 @@ export function endTurn(state) {
   Object.keys(state.cooldowns).forEach((key) => {
     if (state.cooldowns[key] > 0) state.cooldowns[key] -= 1;
   });
+  applyPassives(state);
   tickStatuses(state.enemy, state.log);
   tickStatuses(state.player, state.log);
   return state;

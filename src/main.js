@@ -16,7 +16,6 @@ import {
   useAbility,
   enemyAction,
   endTurn,
-  applyPassives,
   isBattleOver,
 } from "./battle.js";
 import {
@@ -27,10 +26,30 @@ import {
   renderAbilities,
   renderBattleStats,
   renderLog,
-  setTutorialText,
-  toggleTutorial,
-  updateSlotOverlays,
+  setTutorialList,
+  setSelectedSlotLabel,
+  renderGrid,
+  renderEnemyArtGuide,
 } from "./ui.js";
+
+const visualParts = [
+  { partId: "horns", slotId: "mouth", label: "1. Рога (horns.png)" },
+  { partId: "head", slotId: "core", label: "2. Голова (head.png)" },
+  { partId: "eyes", slotId: "eyes", label: "3. Глаза (eyes.png)" },
+  { partId: "leftarm", slotId: "claws", label: "4. Левая рука (leftarm.png)" },
+  { partId: "body", slotId: "chest", label: "5. Тело (body.png)" },
+  { partId: "rightarm", slotId: "back", label: "6. Правая рука (rightarm.png)" },
+  { partId: "leftleg", slotId: "legs", label: "7. Левая нога (leftleg.png)" },
+  { partId: "tail", slotId: "tail", label: "8. Хвост (tail.png)" },
+  { partId: "rightleg", slotId: "skin", label: "9. Правая нога (rightleg.png)" },
+];
+
+const tutorialSteps = [
+  "Выбери слот «Рога / рот» и поставь Воду — появится waterhorns.png.",
+  "Запусти первый бой: базовые кнопки работают сразу после установки элемента.",
+  "Получив Огонь, сделай Пар (Огонь + Вода) и поставь его в другой слот.",
+  "Начни второй бой: протестируй Пар + первый элемент и забери награды.",
+];
 
 const state = {
   creature: createCreature(),
@@ -41,6 +60,8 @@ const state = {
   tutorialStep: 0,
   essence: 0,
   currentEnemyIndex: 0,
+  selectedSlotId: null,
+  started: false,
 };
 
 const STORAGE_KEY = "elemental-construct-progress";
@@ -59,37 +80,65 @@ function setupEvents() {
   document.getElementById("fusion-run").addEventListener("click", handleFusion);
   document.getElementById("tutorial-continue").addEventListener("click", nextTutorial);
   document.getElementById("start-battle").addEventListener("click", startBattle);
-  document.getElementById("end-turn").addEventListener("click", () => {
-    if (!state.battleState) return;
-    endTurn(state.battleState);
-    renderBattle();
+  document.getElementById("end-turn").addEventListener("click", handleEndTurn);
+  document.getElementById("start-run").addEventListener("click", revealGame);
+  document.getElementById("open-guide").addEventListener("click", () => {
+    revealGame();
+    document.getElementById("enemy-art-guide").scrollIntoView({ behavior: "smooth" });
+  });
+  document.getElementById("reset-run").addEventListener("click", () => {
+    resetRun();
+    updateUI();
   });
 }
 
+function revealGame() {
+  state.started = true;
+  document.getElementById("hero-screen").classList.add("hidden");
+  document.getElementById("game-shell").classList.remove("hidden");
+  saveProgress();
+}
+
 function updateUI() {
-  renderSlots(state.creature, handleAssignSlot);
+  renderSlots(state.creature, handleSelectSlot, state.selectedSlotId);
   renderInventory(state.inventory, handlePickInventory, state.fusionSelection);
   renderFusionSelected(state.fusionSelection, state.inventory);
   renderFusionResult(state.fusionResult);
-  updateSlotOverlays(state.creature);
-  updateTutorial();
-  renderAbilities(state.creature.abilities || [], handleUseAbility);
+  renderGrid(visualParts, state.creature);
+  setSelectedSlotLabel(state.selectedSlotId ? getSlotName(state.selectedSlotId) : "Слот не выбран");
+  setTutorialList(tutorialSteps, state.tutorialStep);
+  renderEnemyArtGuide(enemies, boss);
+  document.getElementById("essence-counter").textContent = `Эссенция: ${state.essence}`;
+  const cooldowns = state.battleState?.cooldowns || {};
+  renderAbilities(state.creature.abilities || [], handleUseAbility, cooldowns);
   if (state.battleState) renderBattle();
   saveProgress();
 }
 
-function handleAssignSlot(slotId) {
-  const selectedElementIndex = prompt("Введите индекс элемента из инвентаря для установки (начинается с 1)");
-  const idx = Number(selectedElementIndex) - 1;
-  if (Number.isNaN(idx) || idx < 0 || idx >= state.inventory.length) return;
-  const element = state.inventory.splice(idx, 1)[0];
+function handleSelectSlot(slotId) {
+  state.selectedSlotId = slotId;
+  updateUI();
+}
+
+function handleAssignSlot(slotId, element) {
+  const current = state.creature.slotState[slotId];
+  if (current) state.inventory.push(current);
   state.creature.slotState[slotId] = element;
   rebuildAbilities();
-  updateUI();
   checkTutorialProgress(slotId, element.id);
 }
 
 function handlePickInventory(idx) {
+  // If a slot is selected, assign element. Otherwise, use as fusion selection toggle.
+  if (state.selectedSlotId) {
+    const element = state.inventory.splice(idx, 1)[0];
+    handleAssignSlot(state.selectedSlotId, element);
+    state.selectedSlotId = null;
+    state.fusionSelection = [];
+    updateUI();
+    return;
+  }
+
   if (state.fusionSelection.includes(idx)) {
     state.fusionSelection = state.fusionSelection.filter((i) => i !== idx);
   } else {
@@ -106,13 +155,13 @@ function handleFusion() {
   const ids = selected.map((s) => s.id);
   const { success, result, reason } = fuseElements(ids);
   if (!success) return alert(reason);
-  // remove used elements
   const sortedIndexes = [...state.fusionSelection].sort((a, b) => b - a);
   sortedIndexes.forEach((i) => state.inventory.splice(i, 1));
   state.inventory.push(result);
   state.fusionSelection = [];
   state.fusionResult = result;
   renderFusionResult(result);
+  rebuildAbilities();
   updateUI();
 }
 
@@ -129,6 +178,8 @@ function rebuildAbilities() {
 function startBattle() {
   if (!state.creature.abilities.length) return alert("Установите хотя бы один элемент");
   const enemyTemplate = state.currentEnemyIndex < enemies.length ? enemies[state.currentEnemyIndex] : boss;
+  state.creature.hp = state.creature.maxHp;
+  state.creature.shield = 0;
   state.battleState = createBattleState(state.creature, cloneEnemy(enemyTemplate));
   state.battleState.log.push({ source: "system", text: `Противник: ${enemyTemplate.name}` });
   renderBattle();
@@ -136,14 +187,15 @@ function startBattle() {
 
 function renderBattle() {
   if (!state.battleState) return;
-  applyPassives(state.battleState);
-  renderBattleStats(state.battleState);
+  const currentEnemy = state.currentEnemyIndex < enemies.length ? enemies[state.currentEnemyIndex] : boss;
+  renderBattleStats(state.battleState, `${currentEnemy.art.idle}`);
   renderLog(state.battleState.log);
   highlightEnemyHit();
+  renderAbilities(state.creature.abilities || [], handleUseAbility, state.battleState.cooldowns);
 }
 
 function highlightEnemyHit() {
-  const enemySprite = document.querySelector("#enemy-visual .sprite");
+  const enemySprite = document.querySelector("#enemy-visual .portrait");
   enemySprite.classList.add("enemy-hit");
   setTimeout(() => enemySprite.classList.remove("enemy-hit"), 300);
 }
@@ -151,11 +203,20 @@ function highlightEnemyHit() {
 function handleUseAbility(ability) {
   if (!state.battleState) return;
   useAbility(state.battleState, ability, ability.elementId);
-  renderBattle();
   if (isBattleOver(state.battleState)) return handleBattleEnd();
   enemyAction(state.battleState);
-  renderBattle();
   if (isBattleOver(state.battleState)) return handleBattleEnd();
+  endTurn(state.battleState);
+  renderBattle();
+}
+
+function handleEndTurn() {
+  if (!state.battleState) return;
+  state.battleState.turn = "enemy";
+  enemyAction(state.battleState);
+  if (isBattleOver(state.battleState)) return handleBattleEnd();
+  endTurn(state.battleState);
+  renderBattle();
 }
 
 function handleBattleEnd() {
@@ -171,7 +232,7 @@ function handleBattleEnd() {
   }
   state.battleState = null;
   renderLog([]);
-  renderBattleStats({ player: state.creature, enemy: cloneEnemy(enemies[0]) });
+  renderBattleStats({ player: state.creature, enemy: cloneEnemy(enemies[0]) }, "");
   updateUI();
 }
 
@@ -190,30 +251,26 @@ function resetRun() {
   state.inventory = [getElementById("water")];
   state.currentEnemyIndex = 0;
   state.tutorialStep = 0;
+  state.essence = 0;
+  state.fusionSelection = [];
+  state.fusionResult = null;
+  state.selectedSlotId = null;
   rebuildAbilities();
 }
 
 function checkTutorialProgress(slotId, elementId) {
   if (state.tutorialStep === 0 && slotId === "mouth" && elementId === "water") {
-    setTutorialText("Отлично! Теперь начни первый бой.");
     state.tutorialStep = 1;
   } else if (state.tutorialStep === 2 && elementId === "steam") {
-    setTutorialText("Установи Пар в любой другой слот и иди в бой #2.");
+    state.tutorialStep = 3;
   }
+  setTutorialList(tutorialSteps, state.tutorialStep);
 }
 
 function nextTutorial() {
-  if (state.tutorialStep === 1) {
-    setTutorialText("После победы получишь Огонь. Скомбинируй с водой для Пара.");
-    state.tutorialStep = 2;
-  } else if (state.tutorialStep >= 2) {
-    toggleTutorial(false);
-  }
-}
-
-function updateTutorial() {
-  if (state.tutorialStep === 0) {
-    setTutorialText("Начни с установки Воды в слот Рот.");
+  if (state.tutorialStep < tutorialSteps.length - 1) {
+    state.tutorialStep += 1;
+    setTutorialList(tutorialSteps, state.tutorialStep);
   }
 }
 
@@ -224,6 +281,8 @@ function saveProgress() {
     essence: state.essence,
     currentEnemyIndex: state.currentEnemyIndex,
     tutorialStep: state.tutorialStep,
+    selectedSlotId: state.selectedSlotId,
+    started: state.started,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
 }
@@ -238,9 +297,16 @@ function loadProgress() {
     state.essence = data.essence || 0;
     state.currentEnemyIndex = data.currentEnemyIndex || 0;
     state.tutorialStep = data.tutorialStep || 0;
+    state.selectedSlotId = data.selectedSlotId || null;
+    state.started = data.started || false;
+    if (state.started) revealGame();
   } catch (err) {
     console.warn("Не удалось загрузить прогресс", err);
   }
+}
+
+function getSlotName(slotId) {
+  return slots.find((s) => s.id === slotId)?.name || "Слот";
 }
 
 init();

@@ -1,19 +1,18 @@
 import { slots, getSlotById, getElementById } from "./entity.js";
 
-export function renderSlots(creature, onAssign) {
+export function renderSlots(creature, onSelect, selectedSlotId) {
   const container = document.getElementById("slots");
   container.innerHTML = "";
   slots.forEach((slot) => {
     const wrapper = document.createElement("div");
-    wrapper.className = "slot";
+    wrapper.className = `slot ${selectedSlotId === slot.id ? "selected" : ""}`;
     const assigned = creature.slotState[slot.id];
     wrapper.innerHTML = `
       <h4>${slot.name}</h4>
-      <div class="small">${slot.role}</div>
+      <div class="role">${slot.role}</div>
       <div class="assigned">${assigned ? assigned.name : "—"}</div>
-      <button data-slot="${slot.id}">${assigned ? "Заменить" : "Установить"}</button>
     `;
-    wrapper.querySelector("button").addEventListener("click", () => onAssign(slot.id));
+    wrapper.addEventListener("click", () => onSelect(slot.id));
     container.appendChild(wrapper);
   });
 }
@@ -49,23 +48,25 @@ export function renderFusionResult(result) {
   container.textContent = result ? `${result.name} (${result.tier || ""})` : "—";
 }
 
-export function renderAbilities(abilities, onUse) {
+export function renderAbilities(abilities, onUse, cooldowns = {}) {
   const container = document.getElementById("abilities");
   container.innerHTML = "";
   abilities.forEach((ability) => {
+    const cd = cooldowns[ability.name] || 0;
     const card = document.createElement("button");
     card.className = "ability";
+    card.disabled = cd > 0;
     card.innerHTML = `
       <h4>${ability.name}</h4>
       <div>${ability.type === "attack" ? "Атака" : "Поддержка"}</div>
-      <div class="small">CD: ${ability.cooldown || 0}</div>
+      <div class="small">CD: ${cd || ability.cooldown || 0}</div>
     `;
     card.addEventListener("click", () => onUse(ability));
     container.appendChild(card);
   });
 }
 
-export function renderBattleStats(state) {
+export function renderBattleStats(state, enemyArtText = "") {
   document.getElementById("player-hp").textContent = `${state.player.hp}/${state.player.maxHp}`;
   document.getElementById("player-shield").textContent = state.player.shield || 0;
   document.getElementById("enemy-hp").textContent = `${state.enemy.hp}/${state.enemy.maxHp}`;
@@ -75,6 +76,7 @@ export function renderBattleStats(state) {
     .map(([k]) => getElementById(k)?.name || k)
     .join(", ");
   document.getElementById("enemy-weakness").textContent = weakness || "—";
+  document.getElementById("enemy-portrait").textContent = enemyArtText;
 }
 
 export function renderLog(log) {
@@ -89,23 +91,52 @@ export function renderLog(log) {
   container.scrollTop = container.scrollHeight;
 }
 
-export function setTutorialText(text) {
-  document.getElementById("tutorial-text").textContent = text;
+export function setTutorialList(steps, currentIndex) {
+  const list = document.getElementById("tutorial-list");
+  list.innerHTML = "";
+  steps.forEach((step, idx) => {
+    const item = document.createElement("li");
+    item.textContent = step;
+    if (idx === currentIndex) item.classList.add("active");
+    list.appendChild(item);
+  });
 }
 
-export function toggleTutorial(show) {
-  document.getElementById("tutorial-panel").style.display = show ? "block" : "none";
+export function setSelectedSlotLabel(label) {
+  const badge = document.getElementById("selected-slot-label");
+  badge.textContent = label;
 }
 
-export function updateSlotOverlays(creature) {
-  const container = document.getElementById("slot-overlays");
+export function renderGrid(parts, creature) {
+  const container = document.getElementById("creature-grid");
   container.innerHTML = "";
-  Object.entries(creature.slotState).forEach(([slotId, element]) => {
-    if (!element) return;
-    const overlay = document.createElement("div");
-    overlay.className = "chip";
-    overlay.textContent = `${getSlotById(slotId)?.name}: ${element.name}`;
-    // TODO: заменить на PNG слой: img/${element.id}-${slotId}.png
-    container.appendChild(overlay);
+  parts.forEach((part) => {
+    const slot = getSlotById(part.slotId);
+    const element = creature.slotState[part.slotId];
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = `
+      <div class="label">${part.label}</div>
+      <div class="path">img/${part.partId}.png</div>
+      <div class="path">→ ${element ? `img/${element.id}${part.partId}.png` : "ожидает элемент"}</div>
+    `;
+    if (element) {
+      const tag = document.createElement("div");
+      tag.className = "element-tag";
+      tag.textContent = element.name;
+      cell.appendChild(tag);
+    }
+    container.appendChild(cell);
+  });
+}
+
+export function renderEnemyArtGuide(enemies, boss) {
+  const container = document.getElementById("enemy-art-guide");
+  container.innerHTML = "";
+  const items = [...enemies, boss];
+  items.forEach((enemy) => {
+    const row = document.createElement("div");
+    row.innerHTML = `<strong>${enemy.name}</strong> · idle: ${enemy.art.idle}, attack: ${enemy.art.attack}, victory: ${enemy.art.victory}`;
+    container.appendChild(row);
   });
 }
