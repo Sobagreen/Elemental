@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elemental Construct</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="hero" id="hero-screen">
+    <div class="hero-card">
+      <img src="logo.png" alt="Elemental Construct" class="logo" />
+      <div class="hero-copy">
+        <p class="eyebrow">Лабиринт Эхо · Рогалик-конструктор</p>
+        <h1>Собери элементальное существо и проведи его через цепочку боёв</h1>
+        <p class="lede">Вырастите конструкта из PNG-слоёв, совмещая элементы и слоты тела. Фьюжните редкие элементы, испытайте билд в пошаговых боях и откройте новые части.</p>
+        <div class="hero-actions">
+          <button id="start-run" class="primary">Начать забег</button>
+          <button id="open-guide" class="ghost">Гид по арт-ассетам</button>
+        </div>
+      </div>
+      <div class="hero-preview">
+        <div class="hero-stat">
+          <span class="label">Первый шаг</span>
+          <strong>Установи Воду в рога</strong>
+          <p>Щёлкни слот «Рога» и выбери Воду из инвентаря — увидишь waterhorns.png в сетке 3×3.</p>
+        </div>
+        <div class="hero-stat">
+          <span class="label">Фьюжн</span>
+          <strong>Огонь + Вода = Пар</strong>
+          <p>Создай steam и поставь в другой слот, чтобы открыть новую способность.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="game-shell" class="hidden">
+    <aside class="sidebar">
+      <section class="panel visual-panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Скелет существа</p>
+            <h2>Сетка 3×3</h2>
+          </div>
+          <div class="chip muted" id="selected-slot-label">Слот не выбран</div>
+        </header>
+        <div class="grid-visual" id="creature-grid"></div>
+        <div class="slot-legend">
+          <div class="legend-item"><span class="dot"></span> Базовый PNG: horns.png, head.png, eyes.png, leftarm.png, body.png, rightarm.png, leftleg.png, tail.png, rightleg.png</div>
+          <div class="legend-item"><span class="dot accent"></span> После установки элемента меняем на <code>&lt;element&gt;<wbr>&lt;part&gt;.png</code> (пример: waterhorns.png)</div>
+        </div>
+      </section>
+
+      <section class="panel" id="inventory-panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Инвентарь</p>
+            <h2>Элементы</h2>
+          </div>
+          <p class="label" id="essence-counter">Эссенция: 0</p>
+        </header>
+        <p class="hint">Выбери слот, затем кликни на элемент, чтобы поставить его. Уже стоящий элемент вернётся в инвентарь.</p>
+        <div id="inventory" class="chip-row"></div>
+      </section>
+
+      <section class="panel" id="tutorial-panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Обучение</p>
+            <h2>Шаги</h2>
+          </div>
+          <button id="tutorial-continue" class="ghost">Дальше</button>
+        </header>
+        <ol id="tutorial-list" class="tutorial-list"></ol>
+      </section>
+    </aside>
+
+    <section class="main-column">
+      <section class="panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Слоты</p>
+            <h2>Управление конструкта</h2>
+          </div>
+          <button id="reset-run" class="ghost">Сбросить прогресс</button>
+        </header>
+        <div id="slots" class="slot-list"></div>
+      </section>
+
+      <section class="panel" id="fusion-panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Фьюжн</p>
+            <h2>Создание редких элементов</h2>
+          </div>
+          <div class="chip muted">Выбери 2–3 элемента</div>
+        </header>
+        <div class="fusion-grid">
+          <div class="fusion-source">
+            <h3>Выбранные</h3>
+            <div id="fusion-selected" class="chip-row"></div>
+            <button id="fusion-run" class="primary full">Запустить фьюжн</button>
+          </div>
+          <div class="fusion-result">
+            <h3>Результат</h3>
+            <div id="fusion-output" class="fusion-output">—</div>
+            <p class="hint">Огонь + Вода = Пар · Вода + Воздух = Лёд · Огонь + Воздух = Молния · Тень + Пар = Пустота · Свет + Воздух + Земля = Эфир</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="battle-panel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Бой</p>
+            <h2>Пошаговое столкновение</h2>
+          </div>
+          <div class="battle-cta">
+            <button id="start-battle" class="primary">Старт боя</button>
+            <button id="end-turn" class="secondary">Конец хода</button>
+          </div>
+        </header>
+        <div class="battle-layout">
+          <div class="combatant" id="player-visual">
+            <div class="portrait" id="player-portrait">Ваш конструкт (img/base.png + слои)</div>
+            <div class="bars">
+              <div>HP: <span id="player-hp"></span></div>
+              <div>Щит: <span id="player-shield"></span></div>
+            </div>
+          </div>
+          <div class="combatant" id="enemy-visual">
+            <div class="portrait enemy" id="enemy-portrait">Враг (png)</div>
+            <div class="bars">
+              <div>HP: <span id="enemy-hp"></span></div>
+              <div>Щит: <span id="enemy-shield"></span></div>
+              <div>Слабости: <span id="enemy-weakness"></span></div>
+            </div>
+          </div>
+        </div>
+        <div id="abilities" class="ability-row"></div>
+        <div class="log" id="battle-log"></div>
+        <div class="enemy-art" id="enemy-art-guide"></div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
